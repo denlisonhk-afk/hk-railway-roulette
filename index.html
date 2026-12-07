@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>香港鐵路站輪盤挑戰</title>
+  <meta name="description" content="畀小學二年級玩嘅香港鐵路站輪盤。撳開始，睇相估站，再撳一次睇答案。">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="sky">
+    <header class="top">
+      <p class="eyebrow">小學二年級 · 廣東話</p>
+      <h1>香港鐵路站輪盤挑戰</h1>
+      <p class="lead">撳一下開始。輪盤轉完，就睇相估下係邊個站。再撳一次，先至睇答案。</p>
+    </header>
+    <main>
+      <div class="stage-grid">
+        <section class="wheel-card" aria-label="輪盤">
+          <p class="ticker" id="ticker" aria-hidden="true">準備好未？</p>
+          <div class="wheel-scene">
+            <div class="pointer" aria-hidden="true"></div>
+            <div class="wheel-box">
+              <div class="wheel" id="wheel"></div>
+              <div class="hub" id="hub" aria-hidden="true">鐵路</div>
+            </div>
+          </div>
+          <p class="pool-note" id="pool-note"></p>
+        </section>
+        <section class="play-card" id="play" aria-live="polite">
+          <h2>準備好未？</h2>
+          <p class="prompt">撳下面個大掣，輪盤就會轉。停低之後，你睇相估下係邊度。</p>
+        </section>
+      </div>
+      <div class="actions">
+        <button type="button" class="go" id="go">開始</button>
+      </div>
+    </main>
+    <footer class="foot">
+      <a class="text-link" href="sources.html">圖片來源</a>
+      <p>唔使登入，亦都冇分數。適合課堂一齊玩。</p>
+    </footer>
+  </div>
+  <script src="js/stations.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
