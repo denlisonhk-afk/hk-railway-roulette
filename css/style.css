@@ -428,3 +428,41 @@ h1 {
   font-size: 1.35rem;
   font-weight: 900;
 }
+
+
+.scoreboard {
+  max-width: 1080px;
+  margin: 0 auto 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.score-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 3px solid var(--line);
+  background: #fffdf8;
+  font-weight: 800;
+  font-size: 1.05rem;
+  box-shadow: 0 4px 0 rgba(23, 32, 51, 0.08);
+}
+
+.score-pill strong { font-size: 1.25rem; }
+
+.final-card {
+  text-align: center;
+  padding: 8px 0;
+}
+
+.final-score {
+  margin: 8px 0 12px;
+  font-size: clamp(2.2rem, 7vw, 3.4rem);
+  font-weight: 900;
+  line-height: 1.1;
+}
