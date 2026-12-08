@@ -134,7 +134,9 @@
     if (!labels.length) {
       poolNote.textContent = "未剔線路 · 請最少剔一條";
       if (lineHint) lineHint.textContent = "最少剔一條線，或者剔「全部車站」。";
-      if (phase === "idle") go.disabled = true;
+      if (!spinning && (phase === "idle" || phase === "reveal" || go.textContent === "下一題" || go.textContent === "再嚟一次")) {
+        go.disabled = true;
+      }
       return pool;
     }
     poolNote.textContent = "而家玩：" + labels.join("＋") + " · " + pool.length + " 個站";
@@ -143,7 +145,9 @@
         ? "可以同時剔多條線，輪盤只會抽剔中嘅站。估站時會有三個站名揀。"
         : "呢個組合暫時搵唔到車站，請再剔其他線。";
     }
-    if (phase === "idle") go.disabled = !pool.length;
+    if (!spinning && (phase === "idle" || phase === "reveal" || go.textContent === "下一題" || go.textContent === "再嚟一次")) {
+      go.disabled = !pool.length;
+    }
     return pool;
   }
 
@@ -172,7 +176,7 @@
       label.style.setProperty("--chip", bg);
       label.append(input, swatch, name);
       input.addEventListener("change", function () {
-        if (phase !== "idle") {
+        if (spinning) {
           input.checked = !!checked[opt.id];
           return;
         }
@@ -193,7 +197,7 @@
       });
       lineGrid.append(label);
     });
-    setPickerEnabled(phase === "idle");
+    setPickerEnabled(!spinning);
   }
 
   function syncChipChecks() {
@@ -440,6 +444,7 @@
     play.append(el("p", "prompt", "等佢停低，就會見到一張相。而家未講答案。"));
     Promise.all([spinWheel(), runTicker(current.name, pool)]).then(function () {
       spinning = false;
+      setPickerEnabled(true);
       ticker.textContent = "？";
       hub.textContent = "？";
       showGuess(current, pool);
@@ -460,7 +465,7 @@
 
   if (selectAllBtn) {
     selectAllBtn.addEventListener("click", function () {
-      if (phase !== "idle") return;
+      if (spinning) return;
       LINE_OPTIONS.forEach(function (opt) { checked[opt.id] = opt.id === "ALL"; });
       syncChipChecks();
       updatePoolNote();
@@ -468,7 +473,7 @@
   }
   if (clearAllBtn) {
     clearAllBtn.addEventListener("click", function () {
-      if (phase !== "idle") return;
+      if (spinning) return;
       LINE_OPTIONS.forEach(function (opt) { checked[opt.id] = false; });
       syncChipChecks();
       updatePoolNote();
