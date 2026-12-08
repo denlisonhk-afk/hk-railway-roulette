@@ -10,9 +10,6 @@
   const lineHint = document.getElementById("line-hint");
   const selectAllBtn = document.getElementById("select-all");
   const clearAllBtn = document.getElementById("clear-all");
-  const scoreValue = document.getElementById("score-value");
-  const roundValue = document.getElementById("round-value");
-  const roundMaxEl = document.getElementById("round-max");
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   if (!stations.length || !go || !play || !lineGrid) {
@@ -21,9 +18,6 @@
     }
     return;
   }
-
-  const ROUND_MAX = 10;
-  if (roundMaxEl) roundMaxEl.textContent = String(ROUND_MAX);
 
   const LINE_COLOURS = {
     "全部車站": "#172033",
@@ -64,19 +58,6 @@
   let spinning = false;
   let phase = "idle";
   let answered = false;
-  let score = 0;
-  let roundPlayed = 0;
-
-  function updateScoreboard() {
-    if (scoreValue) scoreValue.textContent = String(score);
-    if (roundValue) roundValue.textContent = String(roundPlayed);
-  }
-
-  function resetScore() {
-    score = 0;
-    roundPlayed = 0;
-    updateScoreboard();
-  }
 
   function textOn(hex) {
     const n = parseInt(hex.slice(1), 16);
@@ -153,16 +134,16 @@
     if (!labels.length) {
       poolNote.textContent = "未剔線路 · 請最少剔一條";
       if (lineHint) lineHint.textContent = "最少剔一條線，或者剔「全部車站」。";
-      if (phase === "idle" || phase === "final") go.disabled = true;
+      if (phase === "idle") go.disabled = true;
       return pool;
     }
     poolNote.textContent = "而家玩：" + labels.join("＋") + " · " + pool.length + " 個站";
     if (lineHint) {
       lineHint.textContent = pool.length
-        ? "可以同時剔多條線。估站揀三個站名，啱就加一分；十題一局。"
+        ? "可以同時剔多條線，輪盤只會抽剔中嘅站。估站時會有三個站名揀。"
         : "呢個組合暫時搵唔到車站，請再剔其他線。";
     }
-    if (phase === "idle" || phase === "final") go.disabled = !pool.length;
+    if (phase === "idle") go.disabled = !pool.length;
     return pool;
   }
 
@@ -191,7 +172,7 @@
       label.style.setProperty("--chip", bg);
       label.append(input, swatch, name);
       input.addEventListener("change", function () {
-        if (phase !== "idle" && phase !== "final") {
+        if (phase !== "idle") {
           input.checked = !!checked[opt.id];
           return;
         }
@@ -212,7 +193,7 @@
       });
       lineGrid.append(label);
     });
-    setPickerEnabled(phase === "idle" || phase === "final");
+    setPickerEnabled(phase === "idle");
   }
 
   function syncChipChecks() {
@@ -256,32 +237,13 @@
     clear(play);
     play.append(
       el("h2", null, "準備好未？"),
-      el("p", "prompt", "剔好線路之後撳開始。轉完睇相，由三個站名揀答案；啱就加一分，一共十題。想中途完局可撳「提早完局」。")
+      el("p", "prompt", "剔好線路之後，撳下面個大掣。轉完見到相，再由三個站名入面揀答案。")
     );
     ticker.textContent = "準備好未？";
     hub.textContent = "鐵路";
-    go.textContent = roundPlayed > 0 ? "繼續" : "開始";
+    go.textContent = "開始";
     setPickerEnabled(true);
     updatePoolNote();
-    updateScoreboard();
-  }
-
-  function showFinal() {
-    phase = "final";
-    answered = false;
-    current = null;
-    setPickerEnabled(true);
-    clear(play);
-    const card = el("div", "final-card");
-    card.append(el("h2", null, "今局完啦！"));
-    card.append(el("p", "final-score", score + "／" + ROUND_MAX + " 分"));
-    card.append(el("p", "prompt", "想再玩就撳「再開一局」，分數會歸零。亦可先改剔線路。"));
-    play.append(card);
-    ticker.textContent = "完";
-    hub.textContent = String(score);
-    go.textContent = "再開一局";
-    go.disabled = false;
-    updateScoreboard();
   }
 
   function spinWheel() {
@@ -436,22 +398,18 @@
         if (answered || phase !== "guess") return;
         answered = true;
         phase = "reveal";
-        const correct = option.id === station.id;
-        if (correct) score += 1;
-        roundPlayed += 1;
-        updateScoreboard();
         const buttons = choiceBox.querySelectorAll(".choice-btn");
         buttons.forEach(function (b) {
           b.disabled = true;
           if (b.dataset.id === station.id) b.classList.add("is-correct");
           if (b.dataset.id === option.id && option.id !== station.id) b.classList.add("is-wrong");
         });
-        const result = el("p", "answer-result", correct ? "答啱喇！＋1 分" : "唔啱喎，正確係 " + station.name + "站。");
+        const result = el("p", "answer-result", option.id === station.id ? "答啱喇！" : "唔啱喎，正確係 " + station.name + "站。");
         play.append(result);
         appendRevealDetails(station);
         ticker.textContent = station.name;
-        hub.textContent = correct ? "啱" : "中";
-        go.textContent = roundPlayed >= ROUND_MAX ? "睇總分" : "下一題";
+        hub.textContent = option.id === station.id ? "啱" : "中";
+        go.textContent = "下一題";
         go.disabled = false;
         go.focus({ preventScroll: true });
       });
@@ -459,8 +417,8 @@
     });
 
     play.append(choiceBox);
-    go.textContent = roundPlayed > 0 ? "提早完局" : "揀答案";
-    go.disabled = roundPlayed === 0;
+    go.textContent = "揀答案";
+    go.disabled = true;
   }
 
   function startRound() {
@@ -490,24 +448,19 @@
 
   go.addEventListener("click", function () {
     if (spinning) return;
-    const label = go.textContent;
-    if (label === "再開一局") {
-      resetScore();
-      showIdle();
-      return;
-    }
-    if (label === "睇總分" || label === "提早完局") {
-      showFinal();
-      return;
-    }
-    if (label === "開始" || label === "繼續" || label === "下一題" || label === "再嚟一次") {
+    if (go.textContent === "開始" || go.textContent === "下一題" || go.textContent === "再嚟一次") {
+      if (phase === "reveal" || go.textContent === "下一題" || go.textContent === "再嚟一次") {
+        // keep line selection; go straight into next spin
+        startRound();
+        return;
+      }
       startRound();
     }
   });
 
   if (selectAllBtn) {
     selectAllBtn.addEventListener("click", function () {
-      if (phase !== "idle" && phase !== "final") return;
+      if (phase !== "idle") return;
       LINE_OPTIONS.forEach(function (opt) { checked[opt.id] = opt.id === "ALL"; });
       syncChipChecks();
       updatePoolNote();
@@ -515,7 +468,7 @@
   }
   if (clearAllBtn) {
     clearAllBtn.addEventListener("click", function () {
-      if (phase !== "idle" && phase !== "final") return;
+      if (phase !== "idle") return;
       LINE_OPTIONS.forEach(function (opt) { checked[opt.id] = false; });
       syncChipChecks();
       updatePoolNote();
@@ -523,6 +476,5 @@
   }
 
   renderLineGrid();
-  resetScore();
   showIdle();
 })();
