@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>香港鐵路站輪盤挑戰</title>
-  <meta name="description" content="畀小學二年級玩嘅香港鐵路站輪盤。撳開始，睇相估站，再撳一次睇答案。">
+  <meta name="description" content="畀小學二年級玩嘅香港鐵路站輪盤。先剔線，再撳開始，睇相估站，再撳一次睇答案。">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -13,8 +13,20 @@
     <header class="top">
       <p class="eyebrow">小學二年級 · 廣東話</p>
       <h1>香港鐵路站輪盤挑戰</h1>
-      <p class="lead">撳一下開始。輪盤轉完，就睇相估下係邊個站。再撳一次，先至睇答案。</p>
+      <p class="lead">先剔你想玩嘅線路（可以同時剔多條），再撳開始。輪盤轉完就睇相估站，再撳一次先睇答案。</p>
     </header>
+    <section class="line-panel" aria-label="選擇線路">
+      <div class="line-panel-head">
+        <h2 class="line-title">剔線路</h2>
+        <div class="line-tools">
+          <button type="button" class="tool-btn" id="select-all">全選</button>
+          <button type="button" class="tool-btn" id="clear-all">清空</button>
+        </div>
+      </div>
+      <p class="line-hint" id="line-hint">最少剔一條線，或者剔「全部車站」。</p>
+      <div class="line-grid" id="line-grid" role="group" aria-label="線路清單"></div>
+      <p class="pool-note" id="pool-note"></p>
+    </section>
     <main>
       <div class="stage-grid">
         <section class="wheel-card" aria-label="輪盤">
@@ -26,11 +38,10 @@
               <div class="hub" id="hub" aria-hidden="true">鐵路</div>
             </div>
           </div>
-          <p class="pool-note" id="pool-note"></p>
         </section>
         <section class="play-card" id="play" aria-live="polite">
           <h2>準備好未？</h2>
-          <p class="prompt">撳下面個大掣，輪盤就會轉。停低之後，你睇相估下係邊度。</p>
+          <p class="prompt">剔好線路之後，撳下面個大掣，輪盤就會轉。</p>
         </section>
       </div>
       <div class="actions">

@@ -6,20 +6,57 @@
   const play = document.getElementById("play");
   const go = document.getElementById("go");
   const poolNote = document.getElementById("pool-note");
+  const lineGrid = document.getElementById("line-grid");
+  const lineHint = document.getElementById("line-hint");
+  const selectAllBtn = document.getElementById("select-all");
+  const clearAllBtn = document.getElementById("clear-all");
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  if (!stations.length || !go || !play) {
+  if (!stations.length || !go || !play || !lineGrid) {
     if (play) {
       play.innerHTML = "<h2>車站資料未載入</h2><p class=\"prompt\">請用呢個資料夾入面嘅 index.html 開啟遊戲。</p>";
     }
     return;
   }
 
-  poolNote.textContent = "全港 " + stations.length + " 個站都有機會出到，包括港鐵同輕鐵。輪盤只顯示顏色，等你可以自己估。";
+  const LINE_COLOURS = {
+    "全部車站": "#172033",
+    "港島線": "#007DC5",
+    "荃灣線": "#E2231A",
+    "觀塘線": "#00A650",
+    "東涌線": "#F7943E",
+    "將軍澳線": "#7D499D",
+    "東鐵線": "#5EB6E4",
+    "屯馬線": "#9A3E0B",
+    "南港島線": "#B5BD00",
+    "輕鐵": "#C9A227",
+    "機場快線": "#1C7670",
+    "欣澳": "#F550A6",
+    "迪士尼線": "#F550A6"
+  };
+
+  const LINE_OPTIONS = [
+    { id: "ALL", label: "全部車站", kind: "all" },
+    { id: "ISL", label: "港島線", kind: "line", match: ["港島線"] },
+    { id: "TWL", label: "荃灣線", kind: "line", match: ["荃灣線"] },
+    { id: "KTL", label: "觀塘線", kind: "line", match: ["觀塘線"] },
+    { id: "TCL", label: "東涌線", kind: "line", match: ["東涌線", "迪士尼線"] },
+    { id: "TKL", label: "將軍澳線", kind: "line", match: ["將軍澳線"] },
+    { id: "EAL", label: "東鐵線", kind: "line", match: ["東鐵線"] },
+    { id: "TML", label: "屯馬線", kind: "line", match: ["屯馬線"] },
+    { id: "SIL", label: "南港島線", kind: "line", match: ["南港島線"] },
+    { id: "LRT", label: "輕鐵", kind: "line", match: ["輕鐵"] },
+    { id: "AEL", label: "機場快線", kind: "line", match: ["機場快線"] },
+    { id: "SUN", label: "欣澳", kind: "station", stationId: "SUN" }
+  ];
+
+  const checked = Object.create(null);
+  LINE_OPTIONS.forEach(function (opt) { checked[opt.id] = opt.id === "ALL"; });
 
   const recent = [];
   let current = null;
   let spinning = false;
+  let phase = "idle";
 
   function textOn(hex) {
     const n = parseInt(hex.slice(1), 16);
@@ -29,20 +66,6 @@
     });
     const L = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
     return L > 0.42 ? "#172033" : "#ffffff";
-  }
-
-  function pickStation() {
-    const blocked = new Set(recent);
-    let pool = stations.filter(function (station) { return !blocked.has(station.id); });
-    if (!pool.length) {
-      const last = recent[recent.length - 1];
-      pool = stations.filter(function (station) { return station.id !== last; });
-    }
-    if (!pool.length) pool = stations.slice();
-    const choice = pool[Math.floor(Math.random() * pool.length)];
-    recent.push(choice.id);
-    if (recent.length > 8) recent.shift();
-    return choice;
   }
 
   function clear(node) {
@@ -56,16 +79,143 @@
     return node;
   }
 
+  function activePool() {
+    if (checked.ALL) return stations.slice();
+    const ids = new Set();
+    const pool = [];
+    LINE_OPTIONS.forEach(function (opt) {
+      if (!checked[opt.id] || opt.kind === "all") return;
+      if (opt.kind === "station") {
+        stations.forEach(function (station) {
+          if (station.id === opt.stationId || station.name === "欣澳") {
+            if (!ids.has(station.id)) {
+              ids.add(station.id);
+              pool.push(station);
+            }
+          }
+        });
+        return;
+      }
+      stations.forEach(function (station) {
+        const hit = (station.lines || []).some(function (line) {
+          return opt.match.indexOf(line) !== -1;
+        });
+        if (hit && !ids.has(station.id)) {
+          ids.add(station.id);
+          pool.push(station);
+        }
+      });
+    });
+    return pool;
+  }
+
+  function selectedLabels() {
+    if (checked.ALL) return ["全部車站"];
+    return LINE_OPTIONS.filter(function (opt) {
+      return opt.kind !== "all" && checked[opt.id];
+    }).map(function (opt) { return opt.label; });
+  }
+
+  function updatePoolNote() {
+    const pool = activePool();
+    const labels = selectedLabels();
+    if (!labels.length) {
+      poolNote.textContent = "未剔線路 · 請最少剔一條";
+      if (lineHint) lineHint.textContent = "最少剔一條線，或者剔「全部車站」。";
+      if (phase === "idle") go.disabled = true;
+      return pool;
+    }
+    poolNote.textContent = "而家玩：" + labels.join("＋") + " · " + pool.length + " 個站";
+    if (lineHint) {
+      lineHint.textContent = pool.length
+        ? "可以同時剔多條線，輪盤只會抽剔中嘅站。"
+        : "呢個組合暫時搵唔到車站，請再剔其他線。";
+    }
+    if (phase === "idle") go.disabled = !pool.length;
+    return pool;
+  }
+
+  function setPickerEnabled(on) {
+    lineGrid.querySelectorAll("input[type=checkbox]").forEach(function (input) {
+      input.disabled = !on;
+    });
+    if (selectAllBtn) selectAllBtn.disabled = !on;
+    if (clearAllBtn) clearAllBtn.disabled = !on;
+    lineGrid.classList.toggle("is-locked", !on);
+  }
+
+  function renderLineGrid() {
+    clear(lineGrid);
+    LINE_OPTIONS.forEach(function (opt) {
+      const label = el("label", "line-chip" + (opt.kind === "all" ? " line-chip-all" : ""));
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.value = opt.id;
+      input.checked = !!checked[opt.id];
+      input.setAttribute("aria-label", opt.label);
+      const swatch = el("span", "chip-swatch");
+      const bg = LINE_COLOURS[opt.label] || "#172033";
+      swatch.style.background = bg;
+      const name = el("span", "chip-name", opt.label);
+      label.style.setProperty("--chip", bg);
+      label.append(input, swatch, name);
+      input.addEventListener("change", function () {
+        if (phase !== "idle") {
+          input.checked = !!checked[opt.id];
+          return;
+        }
+        if (opt.kind === "all") {
+          if (input.checked) {
+            LINE_OPTIONS.forEach(function (other) {
+              checked[other.id] = other.id === "ALL";
+            });
+          } else {
+            checked.ALL = false;
+          }
+        } else {
+          checked[opt.id] = input.checked;
+          if (input.checked) checked.ALL = false;
+        }
+        syncChipChecks();
+        updatePoolNote();
+      });
+      lineGrid.append(label);
+    });
+    setPickerEnabled(phase === "idle");
+  }
+
+  function syncChipChecks() {
+    lineGrid.querySelectorAll("input[type=checkbox]").forEach(function (input) {
+      input.checked = !!checked[input.value];
+    });
+  }
+
+  function pickStation(pool) {
+    const blocked = new Set(recent);
+    let choices = pool.filter(function (station) { return !blocked.has(station.id); });
+    if (!choices.length) {
+      const last = recent[recent.length - 1];
+      choices = pool.filter(function (station) { return station.id !== last; });
+    }
+    if (!choices.length) choices = pool.slice();
+    const choice = choices[Math.floor(Math.random() * choices.length)];
+    recent.push(choice.id);
+    if (recent.length > 8) recent.shift();
+    return choice;
+  }
+
   function showIdle() {
+    phase = "idle";
     clear(play);
     play.append(
       el("h2", null, "準備好未？"),
-      el("p", "prompt", "撳下面個大掣，輪盤就會轉。停低之後，你睇相估下係邊度。")
+      el("p", "prompt", "剔好線路之後，撳下面個大掣，輪盤就會轉。停低之後，你睇相估下係邊度。")
     );
     ticker.textContent = "準備好未？";
     hub.textContent = "鐵路";
     go.textContent = "開始";
-    go.disabled = false;
+    setPickerEnabled(true);
+    updatePoolNote();
   }
 
   function spinWheel() {
@@ -87,8 +237,8 @@
     });
   }
 
-  function runTicker(answerName) {
-    const names = stations.map(function (station) { return station.name; }).filter(function (name) {
+  function runTicker(answerName, pool) {
+    const names = pool.map(function (station) { return station.name; }).filter(function (name) {
       return name !== answerName;
     });
     for (let i = names.length - 1; i > 0; i -= 1) {
@@ -106,7 +256,7 @@
       let i = 0;
       let elapsed = 0;
       const step = function () {
-        ticker.textContent = names[i % names.length];
+        ticker.textContent = names.length ? names[i % names.length] : "？";
         hub.textContent = "轉";
         i += 1;
         const wait = Math.min(340, 70 * Math.pow(1.08, i));
@@ -124,6 +274,7 @@
   }
 
   function showGuess(station) {
+    phase = "guess";
     clear(play);
     play.append(el("h2", null, "你估下係邊度？"));
     if (station.image) {
@@ -156,6 +307,7 @@
   }
 
   function showReveal(station) {
+    phase = "reveal";
     clear(play);
     const lines = el("div", "lines");
     station.lines.forEach(function (line) {
@@ -191,20 +343,6 @@
     go.focus({ preventScroll: true });
   }
 
-  const LINE_COLOURS = {
-    "港島線": "#007DC5",
-    "荃灣線": "#E2231A",
-    "觀塘線": "#00A650",
-    "東涌線": "#F7943E",
-    "將軍澳線": "#7D499D",
-    "東鐵線": "#5EB6E4",
-    "屯馬線": "#9A3E0B",
-    "南港島線": "#B5BD00",
-    "機場快線": "#1C7670",
-    "迪士尼線": "#F550A6",
-    "輕鐵": "#C9A227"
-  };
-
   function lineColour(line) {
     return LINE_COLOURS[line] || "#172033";
   }
@@ -232,14 +370,21 @@
 
   function startRound() {
     if (spinning) return;
+    const pool = activePool();
+    if (!pool.length) {
+      updatePoolNote();
+      return;
+    }
     spinning = true;
-    current = pickStation();
+    phase = "spin";
+    setPickerEnabled(false);
+    current = pickStation(pool);
     go.disabled = true;
     go.textContent = "轉緊…";
     clear(play);
     play.append(el("h2", null, "輪盤轉緊…"));
     play.append(el("p", "prompt", "等佢停低，就會見到一張相。而家未講答案。"));
-    Promise.all([spinWheel(), runTicker(current.name)]).then(function () {
+    Promise.all([spinWheel(), runTicker(current.name, pool)]).then(function () {
       spinning = false;
       ticker.textContent = "？";
       hub.textContent = "？";
@@ -250,11 +395,32 @@
   go.addEventListener("click", function () {
     if (spinning) return;
     if (!current || go.textContent === "開始" || go.textContent === "再嚟一次") {
+      if (go.textContent === "再嚟一次") {
+        showIdle();
+      }
       startRound();
       return;
     }
     if (go.textContent === "睇答案" && current) showReveal(current);
   });
 
+  if (selectAllBtn) {
+    selectAllBtn.addEventListener("click", function () {
+      if (phase !== "idle") return;
+      LINE_OPTIONS.forEach(function (opt) { checked[opt.id] = opt.id === "ALL"; });
+      syncChipChecks();
+      updatePoolNote();
+    });
+  }
+  if (clearAllBtn) {
+    clearAllBtn.addEventListener("click", function () {
+      if (phase !== "idle") return;
+      LINE_OPTIONS.forEach(function (opt) { checked[opt.id] = false; });
+      syncChipChecks();
+      updatePoolNote();
+    });
+  }
+
+  renderLineGrid();
   showIdle();
 })();
