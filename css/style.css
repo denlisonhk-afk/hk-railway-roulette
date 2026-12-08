@@ -387,3 +387,44 @@ h1 {
 .line-grid.is-locked .line-chip { opacity: 0.55; cursor: not-allowed; }
 
 .line-panel .pool-note { margin-top: 12px; }
+
+
+.choice-grid {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 4px;
+}
+
+.choice-btn {
+  appearance: none;
+  width: 100%;
+  min-height: 3.4rem;
+  padding: 12px 16px;
+  border-radius: 18px;
+  border: 3px solid var(--line);
+  background: #fff;
+  font: inherit;
+  font-size: clamp(1.25rem, 3.4vw, 1.7rem);
+  font-weight: 900;
+  cursor: pointer;
+  text-align: center;
+  box-shadow: 0 4px 0 rgba(23, 32, 51, 0.12);
+}
+
+.choice-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(23, 32, 51, 0.12); }
+.choice-btn:disabled { cursor: default; }
+.choice-btn.is-correct {
+  background: #b7f5c8;
+  border-color: #1b7f3a;
+  color: #0f3d1f;
+}
+.choice-btn.is-wrong {
+  background: #ffd0d0;
+  border-color: #b42318;
+  color: #7a1212;
+}
+.answer-result {
+  margin: 10px 0 8px;
+  font-size: 1.35rem;
+  font-weight: 900;
+}

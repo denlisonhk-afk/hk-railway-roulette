@@ -57,6 +57,7 @@
   let current = null;
   let spinning = false;
   let phase = "idle";
+  let answered = false;
 
   function textOn(hex) {
     const n = parseInt(hex.slice(1), 16);
@@ -77,6 +78,17 @@
     if (className) node.className = className;
     if (text != null) node.textContent = text;
     return node;
+  }
+
+  function shuffle(list) {
+    const arr = list.slice();
+    for (let i = arr.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
   }
 
   function activePool() {
@@ -128,7 +140,7 @@
     poolNote.textContent = "而家玩：" + labels.join("＋") + " · " + pool.length + " 個站";
     if (lineHint) {
       lineHint.textContent = pool.length
-        ? "可以同時剔多條線，輪盤只會抽剔中嘅站。"
+        ? "可以同時剔多條線，輪盤只會抽剔中嘅站。估站時會有三個站名揀。"
         : "呢個組合暫時搵唔到車站，請再剔其他線。";
     }
     if (phase === "idle") go.disabled = !pool.length;
@@ -204,12 +216,28 @@
     return choice;
   }
 
+  function pickChoices(correct, pool) {
+    const poolIds = new Set(pool.map(function (s) { return s.id; }));
+    let outside = stations.filter(function (s) {
+      return s.id !== correct.id && !poolIds.has(s.id);
+    });
+    let inside = pool.filter(function (s) { return s.id !== correct.id; });
+    outside = shuffle(outside);
+    inside = shuffle(inside);
+    const distractors = [];
+    while (distractors.length < 2 && outside.length) distractors.push(outside.shift());
+    while (distractors.length < 2 && inside.length) distractors.push(inside.shift());
+    return shuffle([correct].concat(distractors));
+  }
+
   function showIdle() {
     phase = "idle";
+    answered = false;
+    current = null;
     clear(play);
     play.append(
       el("h2", null, "準備好未？"),
-      el("p", "prompt", "剔好線路之後，撳下面個大掣，輪盤就會轉。停低之後，你睇相估下係邊度。")
+      el("p", "prompt", "剔好線路之後，撳下面個大掣。轉完見到相，再由三個站名入面揀答案。")
     );
     ticker.textContent = "準備好未？";
     hub.textContent = "鐵路";
@@ -273,28 +301,6 @@
     });
   }
 
-  function showGuess(station) {
-    phase = "guess";
-    clear(play);
-    play.append(el("h2", null, "你估下係邊度？"));
-    if (station.image) {
-      const img = document.createElement("img");
-      img.className = "photo";
-      img.src = station.image;
-      img.alt = "一張地方相片，答案未揭曉";
-      img.addEventListener("error", function () {
-        if (img.parentNode) img.replaceWith(fallbackTile(station, false));
-      });
-      play.append(img);
-    } else {
-      play.append(fallbackTile(station, false));
-    }
-    play.append(el("p", "prompt", "睇完相，同同學講下你估係邊個站。估完先至撳「睇答案」。"));
-    go.textContent = "睇答案";
-    go.disabled = false;
-    go.focus({ preventScroll: true });
-  }
-
   function fallbackTile(station, revealed) {
     const tile = el("div", "fallback");
     tile.style.background = station.colour;
@@ -304,43 +310,6 @@
       el("p", "fallback-q", revealed ? station.name + "站" : "估下係邊個站？")
     );
     return tile;
-  }
-
-  function showReveal(station) {
-    phase = "reveal";
-    clear(play);
-    const lines = el("div", "lines");
-    station.lines.forEach(function (line) {
-      const tag = el("span", "tag", line);
-      const bg = lineColour(line);
-      tag.style.background = bg;
-      tag.style.color = textOn(bg);
-      lines.append(tag);
-    });
-    play.append(lines);
-    if (station.raceOnly) play.append(el("p", "badge", "賽馬日先開"));
-    play.append(el("h2", null, station.name + "站"));
-    play.append(el("p", "en-name", station.nameEn));
-    const place = station.imageKind === "station" ? station.name + "站" : station.landmark;
-    const placeLabel = station.image ? "相片入面：" : "想介紹：";
-    play.append(el("p", "landmark-line", placeLabel + place));
-    play.append(el("p", "explain", station.explain));
-    if (station.image && station.credit) {
-      const img = document.createElement("img");
-      img.className = "photo";
-      img.src = station.image;
-      img.alt = place + "，" + station.name + "站";
-      play.append(img);
-      play.append(creditLine(station.credit));
-    } else {
-      play.append(fallbackTile(station, true));
-      play.append(el("p", "credit", "今次用顏色卡，因為未找到可以放心用嘅相片。"));
-    }
-    ticker.textContent = station.name;
-    hub.textContent = "中";
-    go.textContent = "再嚟一次";
-    go.disabled = false;
-    go.focus({ preventScroll: true });
   }
 
   function lineColour(line) {
@@ -368,6 +337,90 @@
     return p;
   }
 
+  function appendPhoto(station, revealed) {
+    if (station.image) {
+      const img = document.createElement("img");
+      img.className = "photo";
+      img.src = station.image;
+      img.alt = revealed
+        ? ((station.imageKind === "station" ? station.name + "站" : station.landmark) + "，" + station.name + "站")
+        : "一張地方相片，答案未揭曉";
+      img.addEventListener("error", function () {
+        if (img.parentNode) img.replaceWith(fallbackTile(station, revealed));
+      });
+      play.append(img);
+      return;
+    }
+    play.append(fallbackTile(station, revealed));
+  }
+
+  function appendRevealDetails(station) {
+    const lines = el("div", "lines");
+    station.lines.forEach(function (line) {
+      const tag = el("span", "tag", line);
+      const bg = lineColour(line);
+      tag.style.background = bg;
+      tag.style.color = textOn(bg);
+      lines.append(tag);
+    });
+    play.append(lines);
+    if (station.raceOnly) play.append(el("p", "badge", "賽馬日先開"));
+    play.append(el("h2", null, station.name + "站"));
+    play.append(el("p", "en-name", station.nameEn));
+    const place = station.imageKind === "station" ? station.name + "站" : station.landmark;
+    const placeLabel = station.image ? "相片入面：" : "想介紹：";
+    play.append(el("p", "landmark-line", placeLabel + place));
+    play.append(el("p", "explain", station.explain));
+    if (station.image && station.credit) play.append(creditLine(station.credit));
+    else if (!station.image) play.append(el("p", "credit", "今次用顏色卡，因為未找到可以放心用嘅相片。"));
+  }
+
+  function showGuess(station, pool) {
+    phase = "guess";
+    answered = false;
+    clear(play);
+    play.append(el("h2", null, "你估下係邊度？"));
+    appendPhoto(station, false);
+    play.append(el("p", "prompt", "睇完相，揀下面其中一個站名。"));
+
+    const choices = pickChoices(station, pool);
+    const choiceBox = el("div", "choice-grid");
+    choiceBox.setAttribute("role", "group");
+    choiceBox.setAttribute("aria-label", "三個站名答案");
+
+    choices.forEach(function (option) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "choice-btn";
+      btn.textContent = option.name + "站";
+      btn.dataset.id = option.id;
+      btn.addEventListener("click", function () {
+        if (answered || phase !== "guess") return;
+        answered = true;
+        phase = "reveal";
+        const buttons = choiceBox.querySelectorAll(".choice-btn");
+        buttons.forEach(function (b) {
+          b.disabled = true;
+          if (b.dataset.id === station.id) b.classList.add("is-correct");
+          if (b.dataset.id === option.id && option.id !== station.id) b.classList.add("is-wrong");
+        });
+        const result = el("p", "answer-result", option.id === station.id ? "答啱喇！" : "唔啱喎，正確係 " + station.name + "站。");
+        play.append(result);
+        appendRevealDetails(station);
+        ticker.textContent = station.name;
+        hub.textContent = option.id === station.id ? "啱" : "中";
+        go.textContent = "下一題";
+        go.disabled = false;
+        go.focus({ preventScroll: true });
+      });
+      choiceBox.append(btn);
+    });
+
+    play.append(choiceBox);
+    go.textContent = "揀答案";
+    go.disabled = true;
+  }
+
   function startRound() {
     if (spinning) return;
     const pool = activePool();
@@ -377,6 +430,7 @@
     }
     spinning = true;
     phase = "spin";
+    answered = false;
     setPickerEnabled(false);
     current = pickStation(pool);
     go.disabled = true;
@@ -388,20 +442,20 @@
       spinning = false;
       ticker.textContent = "？";
       hub.textContent = "？";
-      showGuess(current);
+      showGuess(current, pool);
     });
   }
 
   go.addEventListener("click", function () {
     if (spinning) return;
-    if (!current || go.textContent === "開始" || go.textContent === "再嚟一次") {
-      if (go.textContent === "再嚟一次") {
-        showIdle();
+    if (go.textContent === "開始" || go.textContent === "下一題" || go.textContent === "再嚟一次") {
+      if (phase === "reveal" || go.textContent === "下一題" || go.textContent === "再嚟一次") {
+        // keep line selection; go straight into next spin
+        startRound();
+        return;
       }
       startRound();
-      return;
     }
-    if (go.textContent === "睇答案" && current) showReveal(current);
   });
 
   if (selectAllBtn) {
